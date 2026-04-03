@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>국악 타악기 드래그 게임</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:linear-gradient(180deg,#fff8ef,#f6f8ff);color:#222;overflow-x:hidden}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 18px 60px}
+.panel,.hero,.quiz{background:#fff;border-radius:28px;padding:28px 22px;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center;position:relative}
+h1,h2{margin:8px 0}.sub{color:#555;line-height:1.7}
+.hud{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin:16px 0 22px}
+.pill{background:#fff;border-radius:999px;padding:10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.08);font-weight:700}
+.btn{border:0;border-radius:14px;padding:12px 18px;font-size:1rem;cursor:pointer;background:#222;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.btn.secondary{background:#fff;color:#222;border:1px solid #ddd}
+.screen{display:none}.screen.active{display:block}
+.bank{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:18px 0 28px;min-height:220px;padding:10px;border:2px dashed #ddd;border-radius:24px;background:#fafafa}
+.card{width:160px;min-height:190px;background:#fff;border-radius:24px;box-shadow:0 8px 20px rgba(0,0,0,.10);padding:12px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:grab;border:4px solid transparent}
+.card img{max-width:100%;max-height:160px;object-fit:contain}
+.card .txt{font-size:1.45rem;font-weight:800;line-height:1.5}
+.card .speaker{font-size:4rem}
+.pouches{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.pouch{width:220px;min-height:240px;position:relative;padding:40px 18px 20px;background:linear-gradient(180deg,#f6d79c,#e6b86c);border-radius:40% 40% 30% 30% / 20% 20% 80% 80%;box-shadow:inset 0 8px 12px rgba(255,255,255,.4), inset 0 -10px 18px rgba(0,0,0,.08), 0 10px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:flex-start}
+.pouch:before{content:"";position:absolute;top:20px;left:12px;right:12px;height:12px;border-top:4px solid #9b5d1c;border-bottom:4px solid #9b5d1c;border-radius:999px}
+.pouch.over{transform:translateY(-3px);filter:brightness(1.04)}
+.badge{display:inline-block;background:#111;color:#fff;padding:8px 14px;border-radius:999px;font-size:.95rem;margin-bottom:8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(17,17,17,.94);color:#fff;padding:12px 18px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:.25s;z-index:999}
+.toast.show{opacity:1}
+.ox-wrap{display:flex;gap:16px;justify-content:center;margin-top:18px}
+.ox{width:120px;height:120px;border-radius:50%;border:0;cursor:pointer;font-size:2.2rem;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,.12);background:#fff}
+.sparkle{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.star{position:absolute;font-size:22px;animation:pop 900ms ease-out forwards}
+@keyframes pop{0%{transform:translateY(0) scale(.4);opacity:0}20%{opacity:1}100%{transform:translateY(-120px) scale(1.4);opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div id="home" class="screen active"><div class="hero"><div class="badge">국악 타악기 완성형 게임</div><h1>🥁 국악 타악기 드래그 짝맞추기</h1><p class="sub">카드를 드래그해서 같은 악기끼리 같은 복주머니에 넣으세요.</p><button class="btn" onclick="startGame()">게임 시작</button></div></div>
+<div id="stage" class="screen"><div class="panel"><div id="badge" class="badge"></div><h2 id="title"></h2><div id="sub" class="sub"></div><div class="hud"><div class="pill">시도 횟수: <span id="tries">0</span></div><button class="btn secondary" onclick="loadStage()">현재 단계 다시하기</button></div><div id="bank" class="bank"></div><div id="pouches" class="pouches"></div><div style="margin-top:20px"><button class="btn" onclick="checkAnswer()">제출</button></div></div></div>
+<div id="quiz" class="screen"><div class="quiz"><div id="qbadge" class="badge"></div><h2 id="qtitle"></h2><p id="qtext" class="sub"></p><div class="ox-wrap"><button class="ox" onclick="answerQuiz(true)">O</button><button class="ox" onclick="answerQuiz(false)">X</button></div></div></div>
+<div id="done" class="screen"><div class="hero"><div class="badge">완료!</div><h1>🎉 모든 단계를 완료했어요!</h1><button class="btn" onclick="startGame()">다시 하기</button></div></div>
+</div>
+<div id="toast" class="toast"></div><div id="sparkle" class="sparkle"></div>
+<script>
+const stages = [
+ {badge:"가죽마당 1", title:"🥁 가죽마당 1단계", sub:"사진 카드 + 이름 카드 + 소리 카드를 같은 복주머니에 넣으세요.", groups:3, size:3,
+  items:[{key:"janggu",type:"image",image:"images/janggu.png",sound:"audio/janggu.mp3"},{key:"janggu",type:"name",title:"장구"},{key:"janggu",type:"audio",title:"🔊",sound:"audio/janggu.mp3"},{key:"sogo",type:"image",image:"images/sogo.png",sound:"audio/sogo.mp3"},{key:"sogo",type:"name",title:"소고"},{key:"sogo",type:"audio",title:"🔊",sound:"audio/sogo.mp3"},{key:"buk",type:"image",image:"images/buk.png",sound:"audio/buk.mp3"},{key:"buk",type:"name",title:"북"},{key:"buk",type:"audio",title:"🔊",sound:"audio/buk.mp3"}]},
+ {badge:"가죽마당 2", title:"🥁 가죽마당 2단계", sub:"악기 이름 카드와 구음 카드를 같은 복주머니에 넣으세요.", groups:3, size:2,
+  items:[{key:"janggu",type:"name",title:"장구"},{key:"janggu",type:"soundword",title:"덩 · 덕 · 쿵"},{key:"sogo",type:"name",title:"소고"},{key:"sogo",type:"soundword",title:"동 · 딱"},{key:"buk",type:"name",title:"북"},{key:"buk",type:"soundword",title:"둥 · 딱"}]},
+ {badge:"금속마당", title:"🔔 금속마당", sub:"사진 카드 + 이름 카드 + 소리 카드를 같은 복주머니에 넣으세요.", groups:3, size:3,
+  items:[{key:"kkwaeng",type:"image",image:"images/kkwaeng.png",sound:"audio/kkwaeng.mp3"},{key:"kkwaeng",type:"name",title:"꽹과리"},{key:"kkwaeng",type:"audio",title:"🔊",sound:"audio/kkwaeng.mp3"},{key:"jing",type:"image",image:"images/jing.png",sound:"audio/jing.mp3"},{key:"jing",type:"name",title:"징"},{key:"jing",type:"audio",title:"🔊",sound:"audio/jing.mp3"},{key:"pyeonjong",type:"image",image:"images/pyeonjong.png",sound:"audio/pyeonjong.mp3"},{key:"pyeonjong",type:"name",title:"편종"},{key:"pyeonjong",type:"audio",title:"🔊",sound:"audio/pyeonjong.mp3"}]},
+ {badge:"돌마당", title:"🪨 돌마당", sub:"사진 카드 + 이름 카드 + 소리 카드를 같은 복주머니에 넣으세요.", groups:2, size:3,
+  items:[{key:"pyeongyeong",type:"image",image:"images/pyeongyeong.png",sound:"audio/pyeongyeong.mp3"},{key:"pyeongyeong",type:"name",title:"편경"},{key:"pyeongyeong",type:"audio",title:"🔊",sound:"audio/pyeongyeong.mp3"},{key:"teukgyeong",type:"image",image:"images/teukgyeong.png",sound:"audio/teukgyeong.mp3"},{key:"teukgyeong",type:"name",title:"특경"},{key:"teukgyeong",type:"audio",title:"🔊",sound:"audio/teukgyeong.mp3"}],quiz:{title:"깜짝 OX 퀴즈",text:"돌의 두께가 두꺼울수록 높은 소리가 난다.",answer:true}},
+ {badge:"나무마당", title:"🌳 나무마당", sub:"사진 카드 + 이름 카드 + 소리 카드를 같은 복주머니에 넣으세요.", groups:3, size:3,
+  items:[{key:"bak",type:"image",image:"images/bak.png",sound:"audio/bak.mp3"},{key:"bak",type:"name",title:"박"},{key:"bak",type:"audio",title:"🔊",sound:"audio/bak.mp3"},{key:"chuk",type:"image",image:"images/chuk.png",sound:"audio/chuk.mp3"},{key:"chuk",type:"name",title:"축"},{key:"chuk",type:"audio",title:"🔊",sound:"audio/chuk.mp3"},{key:"eo",type:"image",image:"images/eo.png",sound:"audio/eo.mp3"},{key:"eo",type:"name",title:"어"},{key:"eo",type:"audio",title:"🔊",sound:"audio/eo.mp3"}],quiz:{title:"깜짝 OX 퀴즈",text:"축은 음악의 시작을 알릴 때, 어는 음악의 끝을 알릴 때 사용한다.",answer:true}}
+];
+let stageIndex=0, tries=0, currentAudio=null;
+const screens=["home","stage","quiz","done"];
+function show(id){screens.forEach(s=>document.getElementById(s).classList.remove("active"));document.getElementById(id).classList.add("active")}
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1400)}
+function stopAudio(){if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;currentAudio=null;}}
+function play(path){stopAudio();currentAudio=new Audio(path);currentAudio.play().catch(()=>{});}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function sparkle(){const wrap=document.getElementById("sparkle");for(let i=0;i<22;i++){const s=document.createElement("div");s.className="star";s.textContent=Math.random()>.5?"✨":"⭐";s.style.left=(Math.random()*100)+"vw";s.style.top=(55+Math.random()*25)+"vh";wrap.appendChild(s);setTimeout(()=>s.remove(),900)}}
+function startGame(){stageIndex=0;tries=0;loadStage();}
+function loadStage(){stopAudio();const s=stages[stageIndex];document.getElementById("badge").textContent=s.badge;document.getElementById("title").textContent=s.title;document.getElementById("sub").textContent=s.sub;document.getElementById("tries").textContent=tries;const bank=document.getElementById("bank");const pouches=document.getElementById("pouches");bank.innerHTML="";pouches.innerHTML="";
+shuffle(s.items).forEach((item,idx)=>{const c=document.createElement("div");c.className="card";c.draggable=true;c.id="card_"+stageIndex+"_"+idx;c.dataset.key=item.key;c.dataset.type=item.type;if(item.type==="image"){c.innerHTML=`<img src="${item.image}" alt="${item.key}">`;c.onclick=()=>item.sound&&play(item.sound);}else if(item.type==="audio"){c.innerHTML=`<div class="speaker">🔊</div>`;c.onclick=()=>item.sound&&play(item.sound);}else{c.innerHTML=`<div class="txt">${item.title}</div>`;}c.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",c.id));bank.appendChild(c);});
+for(let i=0;i<s.groups;i++){const p=document.createElement("div");p.className="pouch";p.addEventListener("dragover",e=>{e.preventDefault();p.classList.add("over")});p.addEventListener("dragleave",()=>p.classList.remove("over"));p.addEventListener("drop",e=>{e.preventDefault();p.classList.remove("over");const id=e.dataTransfer.getData("text/plain");const card=document.getElementById(id);if(card)p.appendChild(card);});pouches.appendChild(p);}
+bank.addEventListener("dragover",e=>e.preventDefault());bank.addEventListener("drop",e=>{e.preventDefault();const id=e.dataTransfer.getData("text/plain");const card=document.getElementById(id);if(card)bank.appendChild(card);});
+show("stage");}
+function checkAnswer(){const s=stages[stageIndex];tries++;document.getElementById("tries").textContent=tries;const pouches=[...document.querySelectorAll(".pouch")];let ok=true;for(const p of pouches){const cards=[...p.children];if(cards.length!==s.size){ok=false;break;}const keys=cards.map(c=>c.dataset.key);if(!keys.every(k=>k===keys[0])){ok=false;break;}}if(ok){sparkle();toast("정답!");setTimeout(()=>{stopAudio();if(s.quiz){document.getElementById("qbadge").textContent=s.badge+" 퀴즈";document.getElementById("qtitle").textContent=s.quiz.title;document.getElementById("qtext").textContent=s.quiz.text;show("quiz");}else nextStage();},900);}else{toast("아쉬워요! 다시 넣어 보세요.");}}
+function answerQuiz(choice){const q=stages[stageIndex].quiz;if(choice===q.answer){sparkle();toast("퀴즈 정답!");setTimeout(nextStage,900);}else toast("다시 생각해 보세요!");}
+function nextStage(){stageIndex++;if(stageIndex>=stages.length){stopAudio();show("done");}else loadStage();}
+</script>
+</body>
+</html>
